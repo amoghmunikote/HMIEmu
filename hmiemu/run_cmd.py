@@ -9,6 +9,7 @@ import importlib
 import json
 import os
 import select
+import threading
 import shlex
 import signal
 import subprocess
@@ -326,13 +327,22 @@ class FrMipsRun:
         limit = float(os.environ.get('HMIEMU_RUN_LIMIT', '0') or 0); t0 = time.time(); last_pic = 0
         self.announce(); self.power_on()
         stdin_ok = True
+        win_eof = []
+        if os.name == 'nt':                      # Windows: select() takes sockets only, so a thread waits for the end of standard input
+            def _watch_stdin():
+                try:
+                    while sys.stdin.buffer.read(4096): pass
+                except (OSError, ValueError): pass
+                win_eof.append(1)
+            threading.Thread(target=_watch_stdin, daemon=True).start()
         try:
             while not stop:
-                rs = [self.power.sock, self.can.sock, self.most.sock] + ([sys.stdin.fileno()] if stdin_ok else [])
+                if win_eof and stdin_ok: stdin_ok = False; stop.append('end of input')
+                rs = [self.power.sock, self.can.sock, self.most.sock] + ([sys.stdin.fileno()] if stdin_ok and os.name != 'nt' else [])
                 try: r = select.select(rs, [], [], 0.05)[0]
                 except InterruptedError: r = []
                 for x in r:
-                    if x == sys.stdin.fileno():
+                    if os.name != 'nt' and x == sys.stdin.fileno():
                         if not os.read(0, 4096): stdin_ok = False; stop.append('end of input')
                     elif x is self.power.sock:
                         for t in self.power.read():

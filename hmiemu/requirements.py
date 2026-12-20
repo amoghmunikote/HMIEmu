@@ -118,13 +118,16 @@ def requirement_list(family):
     return [(i, got[i][0], got[i][1], got[i][2]) for i in ORDER if i in got]
 
 
+EXE = '.exe' if os.name == 'nt' else ''      # suffix of programs on this system
+
+
 # ---- where things are --------------------------------------------------------------------------------------------------------------------
 class Paths:
     def __init__(self, work, env=None):
         e = os.environ if env is None else env
         self.work = os.path.abspath(work); self.tools = os.path.join(self.work, 'tools'); self.env = e
         self.venv = os.path.join(self.tools, 'venv')
-        self.venv_python = os.path.join(self.venv, 'Scripts' if os.name == 'nt' else 'bin', 'python')
+        self.venv_python = os.path.join(self.venv, 'Scripts' if os.name == 'nt' else 'bin', 'python' + EXE)
         self.python = e.get('HMIEMU_PYTHON') or self.venv_python
         self.qemu_src = os.path.join(self.tools, 'qemu')
         self.qemu = e.get('HMIEMU_QEMU') or os.path.join(self.qemu_src, 'build', 'qemu-system-arm')
@@ -134,10 +137,10 @@ class Paths:
         self.fr_lib = os.path.join(self.fr_java, 'lib')
         self.fr_out = os.path.join(self.fremu, 'out')
         self.hudrun = e.get('HMIEMU_HUDRUN') or os.path.join(self.tools, 'hudrun')
-        self.frrun = e.get('HMIEMU_FRRUN') or os.path.join(self.tools, 'frrun', 'frrun')
+        self.frrun = e.get('HMIEMU_FRRUN') or os.path.join(self.tools, 'frrun', 'frrun' + EXE)
         self.src_frrun = os.path.join(ROOT, 'hmiemu', 'run', 'fr', 'frrun.c')
         self.src_frcore = os.path.join(ROOT, 'hmiemu', 'run', 'fr', 'frcore.c')
-        self.nrv2b = e.get('HMIEMU_NRV2B') or os.path.join(self.tools, 'nrv2b')
+        self.nrv2b = e.get('HMIEMU_NRV2B') or os.path.join(self.tools, 'nrv2b' + EXE)
         self.blockhook_dir = os.path.join(self.tools, 'blockhook')
         self.blockhook = os.path.join(self.blockhook_dir, 'blockhook.so')
         self.downloads = os.path.join(self.tools, '.downloads')
@@ -435,10 +438,10 @@ def plan(rid, p):
     if rid == 'nrv2b':
         return [Step('run', 'Compiling the NRV2B unpacker', 300, argv=['cc', '-O2', '-o', p.nrv2b, p.src_nrv2b], stamp=(p.nrv2b, p.src_nrv2b), prepare=os.path.dirname(p.nrv2b))]
     if rid == 'blockhook':
-        return [Step('run', 'Compiling the MIPS block hook', 300, argv=['cc', '-O2', '-shared', '-fPIC', '-o', p.blockhook, p.src_blockhook],
+        return [Step('run', 'Compiling the MIPS block hook', 300, argv=['cc', '-O2', '-shared'] + ([] if os.name == 'nt' else ['-fPIC']) + ['-o', p.blockhook, p.src_blockhook],
                      stamp=(p.blockhook, p.src_blockhook), prepare=p.blockhook_dir)]
     if rid == 'frrun':
-        return [Step('run', 'Compiling the FR runner', 300, argv=['cc', '-O2', '-std=gnu11', '-o', p.frrun, p.src_frrun, p.src_frcore, '-lm'],
+        return [Step('run', 'Compiling the FR runner', 300, argv=['cc', '-O2', '-std=gnu11', '-o', p.frrun, p.src_frrun, p.src_frcore, '-lm'] + (['-lws2_32'] if os.name == 'nt' else []),
                      stamp=(p.frrun, p.src_frrun), prepare=os.path.dirname(p.frrun))]
     if rid == 'fr-core':
         return [Step('git', 'Fetching the FR core source (Nikon firmware tools, commit %s)' % FR_COMMIT[:12], 900, url=FR_URL, sha=FR_COMMIT, dir=p.fr_repo),

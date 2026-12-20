@@ -51,10 +51,17 @@
 #include <time.h>
 #include <sys/time.h>
 #include <sys/stat.h>
+#ifdef _WIN32                              /* Windows: Winsock stands in for the POSIX socket headers */
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#define sock_close closesocket
+#else
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
+#define sock_close close
+#endif
 
 #define FLAT (16u << 20)
 #define MAXV 16
@@ -397,16 +404,23 @@ static int sock_port = -1, sock_fd = -1; static uint64_t sock_from, sock_per; st
 static int full(int fd, void *b, size_t n, int wr)
 {
     uint8_t *p = b;
+#ifdef _WIN32
+    while (n) { int k = wr ? send((SOCKET)fd, (const char *)p, (int)n, 0) : recv((SOCKET)fd, (char *)p, (int)n, 0); if (k <= 0) { if (term_req) { return -1; } errno = ECONNRESET; return -1; } p += k; n -= k; }
+#else
     while (n) { ssize_t k = wr ? write(fd, p, n) : read(fd, p, n); if (k <= 0) { if (k < 0 && errno == EINTR) { if (term_req) { return -1; } continue; } return -1; } p += k; n -= k; }
+#endif
     return 0;
 }
 static int listen_on(int port, const char *what)
 {
-    int s = socket(AF_INET, SOCK_STREAM, 0), one = 1, c; struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(port), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
-    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    if (bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, 1)) { fprintf(stderr, "%s: cannot listen on port %d\n", what, port); close(s); return -1; }
+#ifdef _WIN32
+    static int wsa; if (!wsa) { WSADATA w; WSAStartup(MAKEWORD(2, 2), &w); wsa = 1; }
+#endif
+    int s = (int)socket(AF_INET, SOCK_STREAM, 0), one = 1, c; struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(port), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const char *)&one, sizeof one);
+    if (bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, 1)) { fprintf(stderr, "%s: cannot listen on port %d\n", what, port); sock_close(s); return -1; }
     fprintf(stderr, "%s: waiting for the other runner on port %d at tick %llu\n", what, port, (unsigned long long)now);
-    c = accept(s, NULL, NULL); close(s); setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one); return c;
+    c = (int)accept(s, NULL, NULL); sock_close(s); setsockopt(c, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one); return c;
 }
 static void link_sync(void)
 {
@@ -427,7 +441,7 @@ static void link_sync(void)
     }
     return;
 gone:
-    fprintf(stderr, "link: the other runner is gone (%s)\n", strerror(errno)); close(sock_fd); sock_fd = -1; sock_port = -1;
+    fprintf(stderr, "link: the other runner is gone (%s)\n", strerror(errno)); sock_close(sock_fd); sock_fd = -1; sock_port = -1;
 }
 static void link_poll(void)
 {
@@ -519,7 +533,7 @@ static void ipc_poll(void)
     }
     return;
 gone:
-    fprintf(stderr, "ipc: the other runner is gone (%s)\n", strerror(errno)); close(ipc_fd); ipc_fd = -1; ipc_port = -1;
+    fprintf(stderr, "ipc: the other runner is gone (%s)\n", strerror(errno)); sock_close(ipc_fd); ipc_fd = -1; ipc_port = -1;
 }
 static void pin_poll(void)
 {
@@ -815,7 +829,11 @@ int main(int argc, char **argv)
     if (argc < 4) { fprintf(stderr, "usage: frrun <image> <base hex> <max ticks> [<vector> <period>]...\n"); return 2; }
     gettimeofday(&t0, NULL);
     mem = calloc(1, FLAT); st = calloc(st_cap, sizeof *st); lin = malloc(lin_cap);
+    #ifdef _WIN32
+    signal(SIGTERM, on_term); signal(SIGINT, on_term);
+#else
     { struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = on_term; sigemptyset(&sa.sa_mask); sigaction(SIGTERM, &sa, NULL); }
+#endif
     base = strtoul(argv[2], NULL, 16); max = strtoull(argv[3], NULL, 10);
     if (!(f = fopen(argv[1], "rb"))) { fprintf(stderr, "cannot open %s\n", argv[1]); return 1; }
     fseek(f, 0, SEEK_END); len = ftell(f); fseek(f, 0, SEEK_SET);

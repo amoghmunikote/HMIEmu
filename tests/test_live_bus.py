@@ -147,7 +147,7 @@ def test_frrun_builds_and_runs_a_made_up_program():
     src = os.path.join(ROOT, 'hmiemu', 'run', 'fr')
     with tempfile.TemporaryDirectory() as d:
         exe = os.path.join(d, 'frrun')
-        subprocess.run([cc, '-O2', '-std=gnu11', '-o', exe, os.path.join(src, 'frrun.c'), os.path.join(src, 'frcore.c')], check=True, capture_output=True)
+        subprocess.run([cc, '-O2', '-std=gnu11', '-o', exe, os.path.join(src, 'frrun.c'), os.path.join(src, 'frcore.c')] + (['-lws2_32'] if os.name == 'nt' else []), check=True, capture_output=True)
         img = bytearray(0x400); img[0:6] = bytes.fromhex('c000a410e0fe'); open(os.path.join(d, 'p.bin'), 'wb').write(img)
         out = subprocess.run([exe, os.path.join(d, 'p.bin'), '40000', '1000000'], env=dict(os.environ, HUD_ENTRY='40000'), capture_output=True, text=True, timeout=30).stdout
         assert 'stopped after 1000000 ticks at pc 04000' in out and '(step limit)' in out, out

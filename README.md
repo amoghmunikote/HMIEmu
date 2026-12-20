@@ -63,6 +63,15 @@ from Git Bash or WSL, or do what it does by hand: `cd app`, `npm install`, `npm 
 `./start.sh --mock` starts the app against a mock core, without any firmware, to look at the interface (the same as `npm run start:mock` in `app/`); `--reinstall` installs the packages
 again from scratch; `--help` lists the options.
 
+## Windows
+
+The families that run on the C FR runner and the MIPS runner (`bmw-6wb`, with its variants) run natively on Windows, without WSL. Needed: Python 3.9 or newer, and a C compiler on the
+`PATH` (`doctor` finds `cc`, `clang` or `gcc`; for example the MSYS2 package `mingw-w64-ucrt-x86_64-gcc`, with its `ucrt64/bin` folder on the `PATH`). Then `install <family>` builds
+`nrv2b.exe`, `blockhook.so` and `frrun.exe` into the work folder and creates the private Python environment with `unicorn` and `numpy`; `setup` and `run` work as on Linux. `run` ends
+when standard input ends, so start it with standard input held open (or from the app). Families whose ARM side runs on QEMU (`mini-f5x-hud`, `bmw-f3x-6wa`, the G-series) need QEMU
+with the HMIEmu boards, whose build script needs a POSIX shell and a QEMU build environment; they are not run on Windows yet. A part of the test suite assumes POSIX (symbolic links,
+Unix sockets, shell scripts as stand-in tools, path separators) and fails on Windows; those tests are not about the runs.
+
 ## Quick start with the command line
 
 All commands are `python -m hmiemu <command> ... --json`; with `--json` standard output carries only JSON lines. The commands and their events are defined in

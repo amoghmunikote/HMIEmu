@@ -191,12 +191,13 @@ def _chunk(path, off, n):
     """(bytes, offset of the first byte, start and end of the chunk's own range inside the bytes)."""
     lo = max(0, off - PAD)
     want = (off - lo) + n + PAD
-    fd = os.open(path, os.O_RDONLY)
+    fd = os.open(path, os.O_RDONLY | getattr(os, 'O_BINARY', 0))
     try:
         parts = []
         got = 0
         while got < want:
-            b = os.pread(fd, want - got, lo + got)
+            if hasattr(os, 'pread'): b = os.pread(fd, want - got, lo + got)
+            else: os.lseek(fd, lo + got, os.SEEK_SET); b = os.read(fd, want - got)       # Windows has no pread
             if not b: break
             parts.append(b)
             got += len(b)

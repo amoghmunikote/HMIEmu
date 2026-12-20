@@ -21,7 +21,7 @@ def nrv2b(data):
     # the decompressor built from nrv2b.c: HMIEMU_NRV2B, else <work folder>/tools/nrv2b, else next to this script, else on PATH
     work = os.environ.get('HMIEMU_WORK') or os.path.join(os.path.expanduser('~'), '.hmiemu')
     here = os.path.dirname(os.path.abspath(__file__))
-    exe = next((p for p in (os.environ.get('HMIEMU_NRV2B'), os.path.join(work, 'tools', 'nrv2b'), os.path.join(here, 'nrv2b')) if p and os.path.exists(p)), None)
+    exe = next((p for p in (os.environ.get('HMIEMU_NRV2B'), os.path.join(work, 'tools', 'nrv2b'), os.path.join(work, 'tools', 'nrv2b.exe'), os.path.join(here, 'nrv2b')) if p and os.path.exists(p)), None)
     if exe is None:                               # not built: the Python decoder (same result, slower)
         sys.path.insert(0, here)
         import nrv2b as py_nrv2b

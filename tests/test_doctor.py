@@ -128,7 +128,7 @@ def test_doctor_environment_overrides_and_unknown_family(tmp_path, capsys):
     p = R.Paths(str(tmp_path), {'HMIEMU_PYTHON': '/x/python', 'HMIEMU_QEMU': '/x/q', 'HMIEMU_FREMU': '/x/fr', 'HMIEMU_HUDRUN': '/x/h', 'HMIEMU_NRV2B': '/x/n'})
     assert (p.python, p.qemu, p.fremu, p.hudrun, p.nrv2b) == ('/x/python', '/x/q', '/x/fr', '/x/h', '/x/n')
     d = R.Paths(str(tmp_path), {})
-    assert d.qemu == str(tmp_path / 'tools' / 'qemu' / 'build' / 'qemu-system-arm') and d.python == str(tmp_path / 'tools' / 'venv' / 'bin' / 'python')
+    assert d.qemu == str(tmp_path / 'tools' / 'qemu' / 'build' / 'qemu-system-arm') and d.python == str(tmp_path / 'tools' / 'venv' / ('Scripts' if os.name == 'nt' else 'bin') / ('python' + R.EXE))
 
     class A: pass
     a = A(); a.family = 'nope'; a.json = True; a.work = str(tmp_path)
