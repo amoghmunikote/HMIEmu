@@ -331,7 +331,7 @@ class FrMipsRun:
         if os.name == 'nt':                      # Windows: select() takes sockets only, so a thread waits for the end of standard input
             def _watch_stdin():
                 try:
-                    while sys.stdin.buffer.read(4096): pass
+                    while os.read(0, 4096): pass
                 except (OSError, ValueError): pass
                 win_eof.append(1)
             threading.Thread(target=_watch_stdin, daemon=True).start()
